@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Spam Detection Assistant</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --text-color: #f8fafc;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            background-image:
+                radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(139, 92, 246, 0.15) 0px, transparent 50%);
+            color: var(--text-color);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 2rem;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(to right, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            text-align: center;
+            color: #94a3b8;
+            margin-bottom: 3rem;
+            font-size: 1.1rem;
+        }
+
+        .card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+            padding: 2rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            margin-bottom: 2rem;
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border);
+            border-radius: 0.5rem;
+            padding: 1rem;
+            color: var(--text-color);
+            font-family: monospace;
+            font-size: 0.9rem;
+            resize: vertical;
+            margin-bottom: 1rem;
+            box-sizing: border-box;
+            transition: border-color 0.2s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .file-upload {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            border: 2px dashed var(--border);
+            border-radius: 0.5rem;
+            margin-bottom: 1.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: rgba(15, 23, 42, 0.4);
+        }
+
+        .file-upload:hover {
+            border-color: var(--primary);
+            background: rgba(59, 130, 246, 0.05);
+        }
+
+        .file-upload input[type="file"] {
+            display: none;
+        }
+
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            width: 100%;
+        }
+
+        .btn:hover {
+            background: var(--primary-hover);
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            text-align: center;
+            margin: 1.5rem 0;
+            color: #64748b;
+        }
+
+        .divider::before,
+        .divider::after {
+            content: '';
+            flex: 1;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .divider span {
+            padding: 0 1rem;
+            font-size: 0.875rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .result-box {
+            display: none;
+            margin-top: 2rem;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 0.5rem 1rem;
+            border-radius: 2rem;
+            font-weight: bold;
+            font-size: 1.2rem;
+            margin-bottom: 1rem;
+        }
+
+        .status-DELIVER {
+            background: rgba(34, 197, 94, 0.2);
+            color: #4ade80;
+            border: 1px solid rgba(34, 197, 94, 0.3);
+        }
+
+        .status-QUARANTINE {
+            background: rgba(239, 68, 68, 0.2);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .status-UNCERTAIN {
+            background: rgba(234, 179, 8, 0.2);
+            color: #facc15;
+            border: 1px solid rgba(234, 179, 8, 0.3);
+        }
+
+        .explanation {
+            background: rgba(15, 23, 42, 0.6);
+            border-left: 4px solid var(--primary);
+            padding: 1rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+            line-height: 1.6;
+            color: #cbd5e1;
+            margin-bottom: 1.5rem;
+        }
+
+        .visual-stats {
+            margin-top: 1rem;
+            background: rgba(15, 23, 42, 0.4);
+            border: 1px solid var(--border);
+            border-radius: 0.5rem;
+            padding: 1rem;
+        }
+
+        .prob-meter-container {
+            width: 100%;
+            height: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            overflow: hidden;
+            margin: 0.5rem 0 1.5rem 0;
+        }
+
+        .prob-meter-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4ade80 0%, #facc15 50%, #f87171 100%);
+            width: 0%;
+            transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .prob-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        th {
+            text-align: left;
+            color: #94a3b8;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--border);
+            font-weight: 600;
+        }
+
+        td {
+            padding: 0.5rem 0;
+            color: #e2e8f0;
+            border-bottom: 1px dashed rgba(255, 255, 255, 0.05);
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 2rem 0;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-left-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        #fileName {
+            margin-top: 0.5rem;
+            font-size: 0.9rem;
+            color: #94a3b8;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1>AI Email Triage</h1>
+        <p class="subtitle">Drag & Drop an email file (.eml, .txt) or paste raw text to instantly classify it.</p>
+
+        <div class="card">
+            <label class="file-upload" id="dropZone">
+                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none"
+                    stroke="#60a5fa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+                    style="margin-bottom: 10px;">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <span>Click to upload or drag and drop a file</span>
+                <span id="fileName">Supported formats: .eml, .txt, .pdf, .json, .msg</span>
+                <input type="file" id="fileInput" accept=".txt,.eml,.msg,.pdf,.json">
+            </label>
+
+            <div class="divider"><span>OR</span></div>
+
+            <textarea id="rawText"
+                placeholder="Paste raw email headers and body here...&#10;&#10;Example:&#10;From: hacker@scam.com&#10;Subject: Urgent Action Required!&#10;&#10;Click here to verify your account..."></textarea>
+
+            <button class="btn" onclick="submitTriage()">Analyze Email</button>
+        </div>
+
+        <div class="loading" id="loadingControl">
+            <div class="spinner"></div>
+            <p style="margin-top: 1rem; color: #94a3b8;">Agent is analyzing the payload...</p>
+        </div>
+
+        <div class="card result-box" id="resultCard">
+            <h3
+                style="margin-top: 0; color: #94a3b8; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em;">
+                Agent Decision</h3>
+            <div id="statusBadge" class="status-badge status-UNCERTAIN">UNCERTAIN</div>
+
+            <h3
+                style="margin-top: 1.5rem; color: #94a3b8; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em;">
+                Explanation</h3>
+            <div class="explanation" id="explanationText">
+                Awaiting analysis...
+            </div>
+
+            <div class="visual-stats">
+                <div class="prob-label">
+                    <span>Safe (0.00)</span>
+                    <span id="probValue" style="color: #fff; font-weight: bold;">0.00</span>
+                    <span>Threat (1.00)</span>
+                </div>
+                <div class="prob-meter-container">
+                    <div class="prob-meter-fill" id="probMeter"></div>
+                </div>
+
+                <h4 style="margin: 0 0 0.5rem 0; font-size: 0.85rem; color: #94a3b8; text-transform: uppercase;">
+                    Detected Intelligence Features</h4>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Feature Tag</th>
+                            <th style="text-align: right;">Impact</th>
+                        </tr>
+                    </thead>
+                    <tbody id="featureTableBody">
+                        <tr>
+                            <td>---</td>
+                            <td style="text-align: right;">---</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <p style="margin-top: 1.5rem; font-size: 0.8rem; color: #64748b; text-align: right;">Audit ID: <span
+                    id="auditId" style="font-family: monospace;">---</span></p>
+        </div>
+    </div>
+
+    <script>
+        // File Drop UI logic
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileNameDisplay = document.getElementById('fileName');
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.style.borderColor = '#3b82f6';
+            dropZone.style.background = 'rgba(59, 130, 246, 0.1)';
+        });
+
+        dropZone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            dropZone.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+            dropZone.style.background = 'rgba(15, 23, 42, 0.4)';
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+            dropZone.style.background = 'rgba(15, 23, 42, 0.4)';
+
+            if (e.dataTransfer.files.length) {
+                fileInput.files = e.dataTransfer.files;
+                updateFileName();
+            }
+        });
+
+        fileInput.addEventListener('change', updateFileName);
+
+        function updateFileName() {
+            if (fileInput.files.length > 0) {
+                fileNameDisplay.textContent = `Selected: ${fileInput.files[0].name}`;
+                fileNameDisplay.style.color = '#3b82f6';
+            }
+        }
+
+        // Submit logic
+        async function submitTriage() {
+            const rawText = document.getElementById('rawText').value;
+            const file = fileInput.files[0];
+
+            if (!rawText.trim() && !file) {
+                alert("Please paste email text or upload a file first.");
+                return;
+            }
+
+            // Show UI loading state
+            document.getElementById('loadingControl').style.display = 'block';
+            document.getElementById('resultCard').style.display = 'none';
+
+            try {
+                let response;
+
+                if (file) {
+                    // Handle file upload
+                    const formData = new FormData();
+                    formData.append('file', file);
+
+                    response = await fetch('/ui/triage_file', {
+                        method: 'POST',
+                        body: formData
+                    });
+                } else {
+                    // Handle raw text
+                    response = await fetch('/triage', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email_raw: rawText })
+                    });
+                }
+
+                if (!response.ok) {
+                    throw new Error(`Server returned ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                // Render Result
+                const badge = document.getElementById('statusBadge');
+                badge.textContent = data.action;
+                badge.className = `status-badge status-${data.action}`;
+
+                document.getElementById('explanationText').innerHTML = data.explanation;
+                document.getElementById('auditId').textContent = data.email_id;
+
+                // Graphical Stats Output
+                const probPercent = (Math.max(0, Math.min(1, data.spam_probability || 0)) * 100).toFixed(1);
+                document.getElementById('probValue').textContent = data.spam_probability ? data.spam_probability.toFixed(3) : "N/A";
+
+                // Allow CSS transition to fire by slight delay
+                setTimeout(() => {
+                    document.getElementById('probMeter').style.width = `${probPercent}%`;
+                }, 50);
+
+                // Build Table Output
+                const tbody = document.getElementById('featureTableBody');
+                tbody.innerHTML = '';
+
+                if (data.features && data.features.length > 0) {
+                    data.features.forEach(feature => {
+                        const tr = document.createElement('tr');
+                        const tdName = document.createElement('td');
+                        tdName.textContent = feature.replace(/_/g, ' ').toUpperCase();
+
+                        const tdImpact = document.createElement('td');
+                        tdImpact.style.textAlign = 'right';
+
+                        // Infer arbitrary UI visual impact polarity
+                        if (feature.includes('spam')) {
+                            tdImpact.innerHTML = '<span style="color: #f87171;">Critical Threat</span>';
+                        } else if (feature.includes('ham') || feature.includes('safe')) {
+                            tdImpact.innerHTML = '<span style="color: #4ade80;">Safe Context</span>';
+                        } else {
+                            tdImpact.innerHTML = '<span style="color: #facc15;">Neutral Observation</span>';
+                        }
+
+                        tr.appendChild(tdName);
+                        tr.appendChild(tdImpact);
+                        tbody.appendChild(tr);
+                    });
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="2" style="text-align: center; color: #64748b;">No notable features extracted</td></tr>';
+                }
+
+                document.getElementById('loadingControl').style.display = 'none';
+                document.getElementById('resultCard').style.display = 'block';
+
+            } catch (error) {
+                alert("Error connecting to Agent API: " + error.message);
+                document.getElementById('loadingControl').style.display = 'none';
+            }
+        }
+    </script>
+
+</body>
+
+</html>

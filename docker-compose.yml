@@ -1,0 +1,99 @@
+version: "3.9"
+
+# ════════════════════════════════════════════════════════
+#  Email Spam Detection Agent — Full Production Stack
+#  docker compose up --build
+# ════════════════════════════════════════════════════════
+#
+#  Services
+#  ─────────────────────────────────────────────────────
+#  agent-api       FastAPI orchestrator + web UI   :8000
+#  classifier-api  TF-IDF / LR inference only      :8001
+#  postgres        Audit log + feedback DB          :5432
+# ════════════════════════════════════════════════════════
+
+services:
+
+  # ── 1. Agent Orchestrator + Web UI ────────────────────
+  agent-api:
+    build:
+      context: . # spam_agent/ root
+      dockerfile: Dockerfile
+    container_name: spam_agent_api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - CLASSIFIER_API_URL=http://classifier-api:8001/classify
+      - FEEDBACK_API_URL=http://classifier-api:8001/feedback
+      - POLICY_API_URL=http://classifier-api:8001/policy
+      - DATABASE_URL=postgresql://spam_user:spam_pass@postgres:5432/spam_db
+    volumes:
+      - ./model.pkl:/app/model.pkl
+      - ./vectorizer.pkl:/app/vectorizer.pkl
+    depends_on:
+      classifier-api:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    networks:
+      - spam_net
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  # ── 2. Classifier Microservice ─────────────────────────
+  classifier-api:
+    build:
+      context: ./classifier_api
+      dockerfile: Dockerfile
+    container_name: spam_classifier
+    restart: unless-stopped
+    ports:
+      - "8001:8001" # exposed for direct testing; remove in prod
+    volumes:
+      - ./model.pkl:/app/model.pkl
+      - ./vectorizer.pkl:/app/vectorizer.pkl
+    environment:
+      - MODEL_PATH=/app/model.pkl
+      - VECTORIZER_PATH=/app/vectorizer.pkl
+    networks:
+      - spam_net
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')" ]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ── 3. PostgreSQL — Audit + Feedback persistence ───────
+  postgres:
+    image: postgres:16-alpine
+    container_name: spam_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: spam_user
+      POSTGRES_PASSWORD: spam_pass
+      POSTGRES_DB: spam_db
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - spam_net
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U spam_user -d spam_db" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+# ── Persistent storage ─────────────────────────────────────
+volumes:
+  pgdata:
+    driver: local
+
+# ── Private internal network ───────────────────────────────
+networks:
+  spam_net:
+    driver: bridge
